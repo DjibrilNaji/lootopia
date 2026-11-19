@@ -1,66 +1,111 @@
-# Lootopia — Getting Started Guide
+# Lootopia
 
-## 📦 Prerequisites
+**A treasure-hunt platform: create hunts on a map, join them from the web, and scan the world around you from a mobile app.**
 
-Before getting started, make sure you have installed:
+Lootopia is a full stack project made of three apps that share one API:
 
-- [Node.js](https://nodejs.org/) (version 18 or higher)
-- [Java JDK](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html) (version 21)
-- [Maven](https://maven.apache.org/) (version 3.9 or higher)
+| App | Folder | Stack |
+| --- | --- | --- |
+| REST API | [`server/`](server) | Java 21, Spring Boot, Spring Security, JPA, Liquibase, SQL Server |
+| Web app | [`client/`](client) | Remix, React, TanStack Query, Tailwind CSS, shadcn/ui, Leaflet |
+| Mobile app | [`mobile-cli/`](mobile-cli) | React Native, Expo Router, ViroReact (AR) |
+
+Built by a team of two as a school project at Sup de Vinci (2025).
+
+## Features
+
+**Hunts**
+- Create, edit and publish treasure hunts: name, description, start and end dates, location picked on a map (Leaflet)
+- Public or private hunts, drafts, and a page per hunt
+- Browse all hunts or the hunts created by a given player
+
+**Accounts and security**
+- Sign up with email verification, login, logout
+- Two-factor authentication with a one-time code sent by email
+- JWT authentication, sessions stored in the database
+- Account page: update profile and password, deactivate or delete the account
+
+**Back office**
+- Admin dashboard to manage users, hunts and contact messages
+
+**Mobile**
+- Login, sign-up and 2FA screens, profile
+- Augmented-reality scanner built with ViroReact (prototype)
+
+## Architecture
+
+```
+          ┌──────────────┐        ┌──────────────┐
+          │   Web app    │        │  Mobile app  │
+          │ Remix (SSR)  │        │ Expo + Viro  │
+          └──────┬───────┘        └──────┬───────┘
+                 │      REST + JWT       │
+                 └──────────┬────────────┘
+                     ┌──────▼───────┐
+                     │ Spring Boot  │──── SMTP (verification & 2FA emails)
+                     │     API      │
+                     └──────┬───────┘
+                     ┌──────▼───────┐
+                     │  SQL Server  │  schema managed by Liquibase
+                     └──────────────┘
+```
+
+## Getting started
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/) 18 or later
+- [Java JDK 21](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html) and [Maven](https://maven.apache.org/) 3.9 or later
 - [Docker Desktop](https://www.docker.com/products/docker-desktop)
-- [IntelliJ IDEA](https://www.jetbrains.com/idea/) (optional but recommended for the backend)
-- [Xcode](https://developer.apple.com/xcode/) (only required to test the iOS app)
-
----
-
-## 🚀 Getting Started
-
-### Clone the repository
+- [Xcode](https://developer.apple.com/xcode/), only to run the iOS app
 
 ```bash
-git clone https://github.com/ton-org/lootopia.git
+git clone https://github.com/DjibrilNaji/lootopia.git
 cd lootopia
-```  
+```
 
-## Start the database (SQL Server)
+### 1. Database
 
-Make sure Docker is running. At the root of the project, run:
+Start SQL Server with Docker:
 
 ```bash
+cd server
 docker compose up -d
 ```
 
-This will start a SQL Server container with the correct ports exposed.
+> If the `lootopia` database does not exist yet, create it once with a SQL client (DBeaver, Azure Data Studio…). Liquibase creates the tables on the first API start.
 
-> ⚠️ If the lootopia database doesn’t exist yet, remember to create it manually using a tool like DBeaver, Azure Data Studio, etc.
+### 2. API (Spring Boot)
 
-## Run the backend (Spring Boot)
+The configuration is read from environment variables (see [`application-remote.yml`](server/src/main/resources/application-remote.yml)):
 
-In the folder `server/src/main/resources`, create a file named `application-local.yml` based on the template `application-local.example.yml`.
+| Variable | Purpose |
+| --- | --- |
+| `DATASOURCE_URL` | JDBC URL of the SQL Server database |
+| `SECURITY_NAME`, `SECURITY_PASSWORD` | Spring Security credentials |
+| `CORS_ORIGINS`, `CORS_METHODS`, `CORS_HEADERS`, `CORS_CREDENTIALS` | CORS rules for the web app |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | SMTP account used for verification and 2FA emails |
 
-Then, fill in the sensitive information:
+The database credentials and the JWT secret also go in this file. Never commit real values.
 
-- Database connection
+Then start the API, from IntelliJ IDEA (import `server/` as a Maven project) or from the terminal:
 
-- JWT secret key
+```bash
+cd server
+./mvnw spring-boot:run
+```
 
-> 🔐 These values are not included in the repository for security reasons.
+<details>
+<summary>IntelliJ run configuration</summary>
 
-### Start the backend
+![Maven clean install](img/clean-install.png)
+![API run configuration](img/api-config.png)
 
-You can import the backend into IntelliJ IDEA as a Maven project.
+</details>
 
-Here’s the Maven configuration to use:
+The API runs on `http://localhost:8080/api`.
 
-![IntelliJ clean install](/img/clean-install.png)
-
-Then, to start the backend, use the following API configuration:
-
-![IntelliJ API config](/img/api-config.png)
-
-## Run the web application (client-web)
-
-### Start
+### 3. Web app
 
 ```bash
 cd client
@@ -68,55 +113,26 @@ npm install
 npm run dev
 ```
 
-The web app will be available at: `http://localhost:3000`
+Open `http://localhost:3000`. End-to-end tests run with Cypress (`npx cypress open`).
 
-## Run the mobile application (client-mobile)
+### 4. Mobile app (iOS)
 
-The app uses **React Native + Expo** (in native mode). To test on **un iPhone**, follow these steps:
-
-### 1. Plug in an iPhone via USB
-
-The iPhone must be:
-- Unlocked
-- Connected to your Mac
-- Trusted (tap “Trust” on the device)
-
-### 2. Install dependencies
+The app uses Expo in native mode, so it runs on a real iPhone plugged in over USB (unlocked and trusted).
 
 ```bash
-yarn install
-ou
-
+cd mobile-cli
 npm install
-```
-### 3. Install iOS pods
-
-```bash
-cd ios
-pod install
-cd ..
-```
-### 4. Launch the app on the iPhone
-
-```bash
+cd ios && pod install && cd ..
 npx expo run:ios --device
 ```
 
-### Connect to the backend (API)
-
-The frontend uses an environment variable to call the API:
-
-```bash
-baseURL: process.env.EXPO_PUBLIC_API_URL
-```
-
-In a .env file, for example, add:
+Point the app to your API in `mobile-cli/.env`, using your computer's local IP (phone and computer on the same Wi-Fi):
 
 ```bash
 EXPO_PUBLIC_API_URL=http://192.168.1.xx:8080/api
 ```
 
-Replace the IP address with your computer’s IP address (and make sure the mobile device and computer are on the same Wi-Fi network).
+## Team
 
-
-
+- [Djibril Naji](https://github.com/DjibrilNaji)
+- [Marvin Sabin](https://github.com/MarvinSABIN)
